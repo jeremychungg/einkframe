@@ -1,6 +1,7 @@
 # eInkFrame — An eInk Digital Picture Frame Powered by Raspberry Pi and Python
 
 ![Screenshot 2025-05-01 201531](https://github.com/user-attachments/assets/5bd552d1-ae64-4cdf-9b72-edce30af698a)
+DISCLAIMER: To give credit where credit is due, all original ideas, source code, and 3D parts were created by Enrique Neya. I modified his repo since his project used a 6-color display, while the one I bought was 7 colors, so the image preprocessing is different to account for this. Hopefully this avoids any confusion :)
 
 ### The **eInkFrame** is a robust digital picture frame powered by Raspberry Pi that utilizes a [Waveshare 7.3 inch 7-Color ePaper Display](https://www.waveshare.com/7.3inch-e-paper-hat-f.htm) for a natural look. Simply upload images in a supported format to a micro SD card, and the display will automatically cycle through them at a customizable interval!
 
