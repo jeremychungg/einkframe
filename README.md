@@ -1,5 +1,7 @@
 # eInkFrame for Raspberry Pi 4 Model B
 
+DISCLAIMER: To give credit where credit is due, all original ideas, source code, and 3D parts were created by Enrique Neya. I modified his repo since his project used a 6-color display, while the one I bought was 7 colors, so the image preprocessing is different to account for this. Hopefully this avoids any confusion :)
+
 The slideshow reads photos from LocalSend, a USB microSD reader, or both and uses the [Pimoroni Inky driver](https://github.com/pimoroni/inky) to detect the 800 x 480 Inky Impression 7.3-inch board and select its colour palette.
 
 ## Assembly
