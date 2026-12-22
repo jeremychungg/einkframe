@@ -12,13 +12,17 @@ INBOX = Path.home() / "Pictures" / "eInkFrame"
 SUPPORTED_DRIVERS = {"inky", "epd7in3f", "epd7in3e"}
 
 
+REPO_DIR = Path(__file__).resolve().parent
+
+
 def get_refresh_time(sd_path, filename="refresh_time.txt"):
-    try:
-        seconds = int((Path(sd_path) / filename).read_text().strip())
-        if seconds > 0:
-            return seconds
-    except (OSError, ValueError):
-        pass
+    for folder in (Path(sd_path), REPO_DIR):
+        try:
+            seconds = int((folder / filename).read_text().strip())
+            if seconds > 0:
+                return seconds
+        except (OSError, ValueError):
+            continue
     return 600
 
 

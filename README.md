@@ -44,7 +44,7 @@ Put photos directly in the root of the microSD card and insert it using a USB re
 
 The frame scans every three seconds. Files must be unchanged across two scans. JPEG, PNG, BMP, GIF, TIFF, HEIC and HEIF files are supported. Hidden files and subfolders are ignored. The first available photo appears automatically. Later arrivals join the current shuffle without interrupting the displayed photo. Each photo gets a turn before another shuffle. A single photo stays on screen without repeated refreshes.
 
-The default interval is 600 seconds. Put a positive number of seconds in `refresh_time.txt` at the card root, or in the wireless folder for card-free use. Settings are read at startup and on card changes.
+Edit [refresh_time.txt](refresh_time.txt) in the repo root to set the interval in seconds. The default is `600` (10 minutes). Use `300` for 5 minutes. A positive integer in a file of the same name at the card root overrides this setting. With no card inserted, the frame checks `~/Pictures/eInkFrame/refresh_time.txt` for the override instead. Restart the slideshow to apply changes immediately. It also reloads settings when a card is inserted or removed.
 
 ### SD + Power Connections & Setup Screen
 <table>

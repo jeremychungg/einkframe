@@ -7,10 +7,26 @@ from unittest.mock import Mock, patch
 
 from display_manager import DisplayManager
 from image_converter import ImageConverter
-from sd_monitor import get_display_driver
+from sd_monitor import get_display_driver, get_refresh_time
 
 
 class InkyTests(unittest.TestCase):
+    def test_refresh_interval(self):
+        with tempfile.TemporaryDirectory() as folder, patch("sd_monitor.REPO_DIR", Path(folder)):
+            source = Path(folder, "photos")
+            source.mkdir()
+            default = Path(folder, "refresh_time.txt")
+            override = source / "refresh_time.txt"
+            self.assertEqual(get_refresh_time(source), 600)
+            default.write_text("300")
+            self.assertEqual(get_refresh_time(source), 300)
+            override.write_text("60")
+            self.assertEqual(get_refresh_time(source), 60)
+            override.write_text("0")
+            self.assertEqual(get_refresh_time(source), 300)
+            default.write_text("invalid")
+            self.assertEqual(get_refresh_time(source), 600)
+
     def test_card_selection(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(get_display_driver(folder), "inky")
