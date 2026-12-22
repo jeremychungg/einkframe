@@ -126,7 +126,8 @@ class ImageConverter:
     Class to convert images for display on the e-Paper screen.
     """
 
-    def __init__(self, source_dir, output_dir):
+    def __init__(self, source_dir, output_dir, *, use_inky=False):
+        self.use_inky = use_inky
         self.source_dir = source_dir
         self.output_dir = output_dir
 
@@ -149,11 +150,18 @@ class ImageConverter:
 
     # Uses fixed resize, contrast/color boost, unsharp mask, then panel palette quantization.
     def preprocess_image(self, img_path, file_name):
-        palette = make_palette_image(PALETTE)
         base_name = os.path.splitext(file_name)[0]
-        out_name = f"{base_name}_waveshare6.png"
+        suffix = "inky" if self.use_inky else "waveshare6"
+        out_name = f"{base_name}_{suffix}.png"
         out_path = os.path.join(self.output_dir, out_name)
 
+        out = self.prepare_image(img_path)
+        if self.use_inky or OUTPUT_FORMAT.upper() == "PNG":
+            out.save(out_path, format="PNG")
+        else:
+            out.convert("RGB").save(out_path, format="BMP")
+
+    def prepare_image(self, img_path):
         with Image.open(img_path) as img:
             img = ImageOps.exif_transpose(img)
             img = img.convert("RGB")
@@ -169,14 +177,15 @@ class ImageConverter:
                 )
             )
 
+            # Inky selects the palette and dithers for the detected panel.
+            if self.use_inky:
+                return img
+
+            palette = make_palette_image(PALETTE)
             if DITHER_STRENGTH <= 0.0:
                 out = img.quantize(palette=palette, dither=DITHER_NONE)
             elif DITHER_STRENGTH >= 1.0:
                 out = img.quantize(palette=palette, dither=DITHER)
             else:
                 out = quantize_with_dither_strength(img, PALETTE, DITHER_STRENGTH)
-
-            if OUTPUT_FORMAT.upper() == "PNG":
-                out.save(out_path, format="PNG")
-            else:
-                out.convert("RGB").save(out_path, format="BMP")
+            return out

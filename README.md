@@ -1,96 +1,48 @@
-# eInkFrame — An eInk Digital Picture Frame Powered by Raspberry Pi and Python
+# eInkFrame for Raspberry Pi 4 Model B
 
-![Screenshot 2025-05-01 201531](https://github.com/user-attachments/assets/5bd552d1-ae64-4cdf-9b72-edce30af698a)
-
-### The **eInkFrame** is a robust digital picture frame powered by Raspberry Pi that utilizes a [Waveshare 7.3 inch 7-Color ePaper Display](https://www.waveshare.com/7.3inch-e-paper-hat-f.htm) for a natural look. Simply upload images in a supported format to a micro SD card, and the display will automatically cycle through them at a customizable interval!
-
----
-
-## Contents
-
-- [Required Hardware](#required-hardware)
-- [Pi Setup](#pi-setup)
-- [Assembly](#assembly)
-- [Using the Frame](#using-the-frame)
-- [Video Demo](#video-demo)
-
----
-
-## Required Hardware
-
-| Item | Link |
-|------|------|
-| Raspberry Pi Zero 2 W | [Amazon](https://amzn.to/3YBvaBV) |
-| Pi Power Supply | [Amazon](https://amzn.to/42dMak0) |
-| Waveshare 7.3" 7-Color ePaper Display | [Amazon](https://amzn.to/42fzjOk) |
-| Picture Frame 3D Print Files | [Printables](https://www.printables.com/model/1287334-eink-picture-frame) |
-| 2x Micro SD Cards (for OS & images) | [Amazon](https://amzn.to/3EoRUhC) |
-| Micro USB to Micro SD Card Reader | [Option 1](https://amzn.to/4iNaMVC), [Option 2](https://ebay.us/pmuPZh) |
-| Screws/Nuts (if using 3D prints) | 2x M3x20mm screws and nuts |
-
----
-
-## Pi Setup
-
-**Before starting**, ensure that your Pi is running Raspberry Pi OS 32 or 64-bit (Lite not supported), and is connected to your home network.  
-If you need help installing Raspberry Pi OS, follow the [official guide](https://www.raspberrypi.com/documentation/computers/getting-started.html#installing-the-operating-system).
-
-Once your Pi has booted, open Command Prompt (Windows) or Terminal (Mac), and SSH into the Pi:
-
-```bash
-ssh pi@pi.local
-```
-
-Then run the following to clone the project and begin setup:
-
-```bash
-git clone https://github.com/EnriqueNeyra/eInkFrame.git
-cd eInkFrame
-sudo bash setup.sh
-```
-
-Be sure to **reboot** the Pi after the setup script completes.
-
----
+The slideshow reads photos from LocalSend, a USB microSD reader, or both and uses the [Pimoroni Inky driver](https://github.com/pimoroni/inky) to detect the 800 x 480 Inky Impression 7.3-inch board and select its colour palette.
 
 ## Assembly
 
-### 1. Attach the Pi and driver board, ensuring the pin headers are fully inserted.
-<p align="center"><img src="https://github.com/user-attachments/assets/6a8b445e-f5aa-4209-9d59-1f44771c8c97" width="700"></p>
+With the Pi powered off, align the Inky board with the Pi 4's 40-pin GPIO header and seat it fully. Use a Pi 4 USB-C supply, a Raspberry Pi OS boot card and a separate photo card in a USB-A reader. The original Pi Zero case and demo photos below are for the older build.
 
-### 2. Insert the Pi and driver board into the enclosure.
-<p align="center"><img src="https://github.com/user-attachments/assets/e239cbd2-ec13-4ce6-b5a3-7ec788c9c889" width="700"></p>
+## Pi Setup
 
-### 3. Insert the M3 nuts into the slots at the bottom of the frame.
-<p align="center"><img src="https://github.com/user-attachments/assets/1424cc05-c8ca-4eee-a023-0ed3894e8e58" width="700"></p>
+Use 64-bit Raspberry Pi OS Desktop (Bookworm or newer) with desktop auto-login and removable media auto-mount enabled. Copy this updated project to a writable directory on the Pi. From that directory as the desktop user, run
 
-### 4. Carefully slide the eInk display into the frame, ensuring it's secured under the notch at the top.
-<p align="center"><img src="https://github.com/user-attachments/assets/0aa116d8-0ff4-4fcd-921d-744f1de8a531" width="700"></p>
+```bash
+bash setup.sh
+```
 
-### 5. Tuck the ribbon cables into the Pi enclosure and connect to the display cable.
-<p align="center"><img src="https://github.com/user-attachments/assets/1f097542-2afd-4506-b957-2a9bd27435b7" width="700"><br>
-<img src="https://github.com/user-attachments/assets/05a9b906-0a23-47dd-a1ed-2d7c4fdf8e96" width="700"></p>
+The installer creates a Python environment, enables SPI and I2C, adds the i2c1 and spi0-0cs boot overlays and enables epaper.service. The SPI overlay changes chip select handling for other SPI devices. Reboot when prompted.
 
-### 6. Align the enclosure holes with the display, and secure the stand using 2 M3x20mm screws.
-<p align="center"><img src="https://github.com/user-attachments/assets/280c1f53-32ee-486b-861c-43cb786ad754" width="700"></p>
+Leave display_driver.txt off the photo card or set it to `inky`. Remove any old Waveshare selection before starting. The legacy driver names `epd7in3e` and `epd7in3f` are reserved for Waveshare hardware.
 
-Assembly is now complete!
+To check detection after reboot, run
 
----
+```bash
+.venv/bin/python -c 'from inky.auto import auto; print(auto(verbose=True).resolution)'
+journalctl -u epaper.service -b -n 50
+```
 
-## Using the Frame
+Expect (800, 480). If no EEPROM is found, power down and check the header alignment. If detection succeeds but the slideshow stays idle, check that the photo card is mounted under /media/$USER and reinsert it.
 
-Upload any images you want displayed to a clean Micro SD card. Recommended and tested formats include: JPG/JPEG, PNG, TIFF, and BMP.
+## Receive photos with LocalSend
 
-The default image cycle time is 600 seconds (10 minutes), and new images are chosen randomly while avoiding repeats. Optionally, the default timing can be customized by adding a `.txt` file to the SD card that specifies the refresh time **in seconds**:
+Setup attempts to install the [official Linux ARM64 LocalSend package](https://github.com/localsend/localsend/releases/tag/v1.19.1) and start it at desktop login. If the installer reports a warning, install the ARM64 .deb from that page and enable autostart in LocalSend.
 
-**Requirements for `refresh_time.txt`:**
-1. Must be named `refresh_time.txt`
-2. Must be placed at the root of the SD card (not in a folder)
-3. The text file should contain **only a single number**
+1. On the Pi desktop, open LocalSend settings. Set the receiving destination to the **Pictures/eInkFrame** folder in your home directory. Choose a recognizable device name such as eInk Frame.
+2. For unattended use, configure Quick Save for trusted favorites if available. Keep manual approval on shared networks and avoid accepting arbitrary files from strangers. Leave LocalSend running.
+3. Install [LocalSend](https://localsend.org/) on your phone. Join the same local network, allow local network access, select Send, choose photos and select the frame. Accept on the Pi if prompted.
+4. Check that the files arrive directly in `~/Pictures/eInkFrame`. If the frame is missing from the phone, check that LocalSend is running on the Pi and that Wi-Fi client isolation is off.
 
-Use the Micro USB to Micro SD card adapter to plug the SD card into the Pi, then connect power.
-After a few moments, a “Beginning Setup...” message will appear. Setup time depends on the number of images on the SD card.
+## Use both photo sources
+
+Put photos directly in the root of the microSD card and insert it using a USB reader. The first mounted volume under `/media/$USER` joins the wireless library. Safely eject it to return to wireless photos alone. Wireless originals stay on the Pi until you delete them. Card photos stay on the card. Identical filenames from different folders work independently.
+
+The frame scans every three seconds. Files must be unchanged across two scans. JPEG, PNG, BMP, GIF, TIFF, HEIC and HEIF files are supported. Hidden files and subfolders are ignored. The first available photo appears automatically. Later arrivals join the current shuffle without interrupting the displayed photo. Each photo gets a turn before another shuffle. A single photo stays on screen without repeated refreshes.
+
+The default interval is 600 seconds. Put a positive number of seconds in `refresh_time.txt` at the card root, or in the wireless folder for card-free use. Settings are read at startup and on card changes.
 
 ### SD + Power Connections & Setup Screen
 <table>

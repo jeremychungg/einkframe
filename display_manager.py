@@ -14,26 +14,42 @@ class DisplayManager:
     Class to manage the display of images on the e-Paper screen.
     """
 
-    # Initializes the display using the epd7in3f library.
-    # Sets the rotation and refresh time for the display.
-    # Initializes the last display time and selected image to None.
     def __init__(self, image_folder, refresh_time):
         self.last_display_time = time.time()
         self.last_selected_image = None
         self.image_folder = image_folder
         self.rotation = 0
         self.refresh_time = refresh_time
-        driver_name = os.getenv("EINK_DRIVER", "epd7in3e").strip()
+        driver_name = os.getenv("EINK_DRIVER", "inky").strip()
+        self.is_inky = driver_name == "inky"
+        self.stop_display = False
+        if self.is_inky:
+            from inky.auto import auto
+
+            self.epd = auto(ask_user=False, verbose=True)
+            if self.epd.resolution != (800, 480):
+                raise RuntimeError(f"Expected a 7.3-inch Inky, detected {self.epd.resolution}")
+            return
         try:
             epd_module = importlib.import_module(f"lib.waveshare_epd.{driver_name}")
         except ModuleNotFoundError as exc:
             raise RuntimeError(
-                f"Unsupported EINK_DRIVER '{driver_name}'. Try 'epd7in3e' or 'epd7in3f'."
+                f"Unsupported EINK_DRIVER '{driver_name}'. Try 'inky', 'epd7in3e' or 'epd7in3f'."
             ) from exc
         print(f"Using ePaper driver: {driver_name}")
         self.epd = epd_module.EPD()
         self.epd.init()
-        self.stop_display = False
+
+    def show_image(self, image):
+        image = image.rotate(self.rotation)
+        if self.is_inky:
+            image = image.convert("RGB")
+            if image.size != self.epd.resolution:
+                image = image.resize(self.epd.resolution, Image.Resampling.LANCZOS)
+            self.epd.set_image(image)
+            self.epd.show()
+        else:
+            self.epd.display(self.epd.getbuffer(image))
 
     # Fetches the image files from the specified folder.
     def fetch_image_files(self):
@@ -56,41 +72,21 @@ class DisplayManager:
     def display_images(self):
         self.stop_display = False
 
-        images = self.fetch_image_files()
-
-        if not images:
-            print("No images found, displaying default image.")
-            self.display_message('no_valid_images.jpg')
-            return
-
-        random_image = self.select_random_image(images)
-        self.last_selected_image = random_image
-            
-        # Open and display the image
-        with Image.open(os.path.join(self.image_folder, random_image)) as pic:
-            pic = pic.rotate(self.rotation)
-            self.epd.display(self.epd.getbuffer(pic))
-            self.last_display_time = time.time()
-
         while not self.stop_display:
-            current_time = time.time()
-            elapsed_time = current_time - self.last_display_time
-            
-            if elapsed_time >= self.refresh_time:
-                images = self.fetch_image_files()
-                random_image = self.select_random_image(images)
-                self.last_selected_image = random_image
+            images = self.fetch_image_files()
+            if not images:
+                self.display_message('no_valid_images.jpg')
+                return
 
-                # Open and display the image
-                with Image.open(os.path.join(self.image_folder, random_image)) as pic:
-                    print(f"Displaying new image: {random_image}")
-                    pic = pic.rotate(self.rotation)
-                    self.epd.display(self.epd.getbuffer(pic))
-                    self.last_display_time = time.time()
-    
+            selected = self.select_random_image(images)
+            with Image.open(os.path.join(self.image_folder, selected)) as pic:
+                self.show_image(pic)
+            self.last_selected_image = selected
+            self.last_display_time = time.time()
+            deadline = time.monotonic() + self.refresh_time
+            while not self.stop_display and (remaining := deadline - time.monotonic()) > 0:
+                time.sleep(min(1, remaining))
 
     def display_message(self, message_file):
-        with Image.open(os.path.join(SCRIPT_DIR, f"messages/{message_file}")) as img_start:
-                img_start = img_start.rotate(self.rotation)
-                self.epd.display(self.epd.getbuffer(img_start))
-
+        with Image.open(os.path.join(SCRIPT_DIR, "messages", message_file)) as image:
+            self.show_image(image)

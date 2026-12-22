@@ -1,44 +1,80 @@
+"""Cycle through live photo sources without copying or deleting originals."""
+import random
+import time
+
+from PIL import Image
+
 from image_converter import ImageConverter
-from display_manager import DisplayManager
-import os
-import shutil
-import sys
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-PIC_PATH = os.path.join(SCRIPT_DIR, 'pic')
-SD_MOUNT_BASE = "/media/pi"  # Adjust this path as needed
+EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tiff", ".tif", ".heic", ".heif"}
 
 
-if __name__ == "__main__":
+def scan(folders):
+    photos = set()
+    for folder in folders:
+        try:
+            for path in folder.iterdir():
+                if path.name.startswith(".") or path.suffix.lower() not in EXTENSIONS:
+                    continue
+                try:
+                    if path.is_symlink() or not path.is_file():
+                        continue
+                    stat = path.stat()
+                    if stat.st_size:
+                        photos.add((path, stat.st_size, stat.st_mtime_ns))
+                except OSError:
+                    continue
+        except OSError:
+            continue
+    return photos
 
-    # Collect arguments from the command line
-    sd_path = sys.argv[1]
-    refresh_time = int(sys.argv[2])
-    print(f"Frame manager received SD path: {sd_path}")
-    print(f"Frame manager received refresh time: {refresh_time} seconds")
-    
-    display_manager = DisplayManager(image_folder=PIC_PATH, refresh_time=refresh_time)
-    print("Display manager created")
 
-    # Delete existing directory and create a new one
-    # This is where the images will be stored
-    if os.path.exists(PIC_PATH):
-        shutil.rmtree(PIC_PATH)
-    os.makedirs(PIC_PATH)
+class Slideshow:
+    def __init__(self, display):
+        self.display = display
+        self.converter = ImageConverter(None, None, use_inky=display.is_inky)
+        self.previous_scan = set()
+        self.last_ready = set()
+        self.rejected = set()
+        self.remaining = set()
+        self.current = None
+        self.empty = False
+        self.shown_at = 0
 
-    image_converter = ImageConverter(source_dir=sd_path, output_dir=PIC_PATH)
-    print("Image converter created")
+    def update(self, folders):
+        # Require two matching scans before decoding an incoming file.
+        photos = scan(folders)
+        self.rejected.intersection_update(photos)
+        ready = (photos & self.previous_scan) - self.rejected
+        if self.current in ready:
+            self.remaining.update(ready - self.last_ready)
+        self.last_ready = ready.copy()
+        self.previous_scan = photos
+        self.remaining.intersection_update(ready)
+        if self.current in ready:
+            if len(ready) == 1 or time.monotonic() - self.shown_at < self.display.refresh_time:
+                return
 
-    # Process images from the SD card
-    display_manager.display_message('start.jpg')
-    try:
-        print("Processing images, please wait...")
-        image_converter.process_images()
-    except Exception as e:
-        print(f"Error during image processing: {e}")
+        while ready:
+            if not self.remaining:
+                self.remaining = ready.copy()
+            choices = self.remaining - {self.current}
+            selected = random.choice(tuple(choices or self.remaining))
+            self.remaining.remove(selected)
+            try:
+                image = self.converter.prepare_image(selected[0])
+            except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+                print(f"Skipping {selected[0]}: {exc}")
+                self.rejected.add(selected)
+                ready.remove(selected)
+                continue
+            self.display.show_image(image)
+            self.current = selected
+            self.empty = False
+            self.shown_at = time.monotonic()
+            return
 
-    # Start displaying images
-    try:
-        display_manager.display_images()
-    except Exception as e:
-        print(f"Error during image display: {e}")
+        if not self.empty and not photos - self.rejected:
+            self.display.display_message("no_valid_images.jpg")
+            self.empty = True
+            self.current = None
