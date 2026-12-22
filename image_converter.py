@@ -4,6 +4,7 @@ from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 TARGET_WIDTH = 800
 TARGET_HEIGHT = 480
 
+BRIGHTNESS = 1.15  # 1.0 preserves the original brightness.
 CONTRAST = 1.27
 COLOR = 1.35
 SHARPEN_RADIUS = 1.0
@@ -167,6 +168,7 @@ class ImageConverter:
             img = img.convert("RGB")
             img = img.resize((TARGET_WIDTH, TARGET_HEIGHT), Image.Resampling.LANCZOS)
 
+            img = ImageEnhance.Brightness(img).enhance(BRIGHTNESS)
             img = ImageEnhance.Contrast(img).enhance(CONTRAST)
             img = ImageEnhance.Color(img).enhance(COLOR)
             img = img.filter(
