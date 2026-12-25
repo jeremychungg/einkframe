@@ -50,8 +50,12 @@ def find_card():
 
 
 def monitor_sd_card():
-    from pillow_heif import register_heif_opener
-    register_heif_opener()
+    try:
+        from pillow_heif import register_heif_opener
+    except ImportError:
+        print("HEIF decoder unavailable. Use JPEG or PNG for this frame.")
+    else:
+        register_heif_opener()
     INBOX.mkdir(parents=True, exist_ok=True)
     slideshow = None
     previous = None

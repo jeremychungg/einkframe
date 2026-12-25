@@ -168,34 +168,42 @@
       <div class="control">
         <label for="fitMode">Resize mode</label>
         <select id="fitMode">
-          <option value="stretch">Stretch (matches Python)</option>
+          <option value="cover" selected>Cover (matches frame)</option>
+          <option value="stretch">Stretch</option>
           <option value="contain">Contain</option>
-          <option value="cover">Cover</option>
         </select>
       </div>
 
       <div class="control">
         <div class="row">
-          <label for="contrast">Contrast</label>
-          <span class="value" id="contrastVal">1.30x</span>
+          <label for="brightness">Brightness (gamma)</label>
+          <span class="value" id="brightnessVal">1.20</span>
         </div>
-        <input id="contrast" type="range" min="0.5" max="2.0" step="0.01" value="1.3">
+        <input id="brightness" type="range" min="0.5" max="2.0" step="0.01" value="1.20">
+      </div>
+
+      <div class="control">
+        <div class="row">
+          <label for="contrast">Contrast</label>
+          <span class="value" id="contrastVal">1.06x</span>
+        </div>
+        <input id="contrast" type="range" min="0.5" max="2.0" step="0.01" value="1.06">
       </div>
 
       <div class="control">
         <div class="row">
           <label for="saturation">Color</label>
-          <span class="value" id="saturationVal">1.20x</span>
+          <span class="value" id="saturationVal">1.10x</span>
         </div>
-        <input id="saturation" type="range" min="0.0" max="2.0" step="0.01" value="1.2">
+        <input id="saturation" type="range" min="0.0" max="2.0" step="0.01" value="1.10">
       </div>
 
       <div class="control">
         <div class="row">
           <label for="sharpen">Sharpen</label>
-          <span class="value" id="sharpenVal">1.00x</span>
+          <span class="value" id="sharpenVal">0.20x</span>
         </div>
-        <input id="sharpen" type="range" min="0.0" max="2.0" step="0.05" value="1.0">
+        <input id="sharpen" type="range" min="0.0" max="2.0" step="0.05" value="0.20">
       </div>
 
       <div class="control">
@@ -242,6 +250,8 @@
 
     const fileInput = document.getElementById("fileInput");
     const fitMode = document.getElementById("fitMode");
+    const brightnessInput = document.getElementById("brightness");
+    const brightnessVal = document.getElementById("brightnessVal");
     const contrastInput = document.getElementById("contrast");
     const saturationInput = document.getElementById("saturation");
     const sharpenInput = document.getElementById("sharpen");
@@ -274,6 +284,7 @@
     }
 
     function updateValueLabels() {
+      brightnessVal.textContent = Number(brightnessInput.value).toFixed(2);
       contrastVal.textContent = `${Number(contrastInput.value).toFixed(2)}x`;
       saturationVal.textContent = `${Number(saturationInput.value).toFixed(2)}x`;
       sharpenVal.textContent = `${Number(sharpenInput.value).toFixed(2)}x`;
@@ -328,11 +339,13 @@
       }
     }
 
-    function applyContrastAndSaturation(data, contrast, saturation) {
+    function applyTone(data, brightness, contrast, saturation) {
+      const curve = Uint8Array.from({length: 256}, (_, v) =>
+        Math.round(255 * (v / 255) ** (1 / brightness)));
       for (let i = 0; i < data.length; i += 4) {
-        let r = data[i];
-        let g = data[i + 1];
-        let b = data[i + 2];
+        let r = curve[data[i]];
+        let g = curve[data[i + 1]];
+        let b = curve[data[i + 2]];
 
         r = ((r / 255 - 0.5) * contrast + 0.5) * 255;
         g = ((g / 255 - 0.5) * contrast + 0.5) * 255;
@@ -465,7 +478,7 @@
       const srcImage = sctx.getImageData(0, 0, TARGET_W, TARGET_H);
       const work = new Uint8ClampedArray(srcImage.data);
 
-      applyContrastAndSaturation(work, contrast, saturation);
+      applyTone(work, Number(brightnessInput.value), contrast, saturation);
       applySharpen(work, TARGET_W, TARGET_H, sharpen);
 
       const adjusted = new ImageData(work, TARGET_W, TARGET_H);
@@ -489,7 +502,7 @@
     }
 
     fileInput.addEventListener("change", (e) => loadFromFile(e.target.files[0]));
-    [fitMode, contrastInput, saturationInput, sharpenInput, ditherStrengthInput].forEach((el) => {
+    [fitMode, brightnessInput, contrastInput, saturationInput, sharpenInput, ditherStrengthInput].forEach((el) => {
       el.addEventListener("input", () => {
         updateValueLabels();
         if (loadedImage) render();

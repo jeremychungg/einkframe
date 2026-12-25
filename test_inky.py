@@ -2,6 +2,7 @@ import os
 import sys
 import tempfile
 import unittest
+from PIL import Image
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -11,6 +12,21 @@ from sd_monitor import get_display_driver, get_refresh_time
 
 
 class InkyTests(unittest.TestCase):
+    def test_cover_preserves_centered_square(self):
+        converter = ImageConverter(None, None, use_inky=True)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "photo.png")
+            for w, h in [(1200, 480), (800, 1200), (800, 480)]:
+                with self.subTest(size=(w, h)):
+                    photo = Image.new("RGB", (w, h), "white")
+                    x, y = w // 2, h // 2
+                    photo.paste("black", (x-50, y-50, x+50, y+50))
+                    photo.save(path)
+                    result = converter.prepare_image(path)
+                    self.assertEqual(result.size, (800, 480))
+                    dark = result.convert("L").point(lambda v: 255 if v < 128 else 0)
+                    self.assertEqual(dark.getbbox(), (350, 190, 450, 290))
+
     def test_refresh_interval(self):
         with tempfile.TemporaryDirectory() as folder, patch("sd_monitor.REPO_DIR", Path(folder)):
             source = Path(folder, "photos")

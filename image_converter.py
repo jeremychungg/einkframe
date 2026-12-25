@@ -4,11 +4,11 @@ from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 TARGET_WIDTH = 800
 TARGET_HEIGHT = 480
 
-BRIGHTNESS = 1.15  # 1.0 preserves the original brightness.
-CONTRAST = 1.27
-COLOR = 1.35
+GAMMA = 1.20  # Above 1 lifts midtones while keeping black and white fixed.
+CONTRAST = 1.06
+COLOR = 1.10
 SHARPEN_RADIUS = 1.0
-SHARPEN_PERCENT =200
+SHARPEN_PERCENT = 20
 SHARPEN_THRESHOLD = 5
 DITHER_STRENGTH = 0.90  # 0.0 = off, 1.0 = full Floyd-Steinberg, 0.0-1.0 = scaled diffusion
 
@@ -149,7 +149,7 @@ class ImageConverter:
                 self.preprocess_image(img_path, img)
             
 
-    # Uses fixed resize, contrast/color boost, unsharp mask, then panel palette quantization.
+    # Center-crop to fill the panel before tone adjustments and quantization.
     def preprocess_image(self, img_path, file_name):
         base_name = os.path.splitext(file_name)[0]
         suffix = "inky" if self.use_inky else "waveshare6"
@@ -164,11 +164,18 @@ class ImageConverter:
 
     def prepare_image(self, img_path):
         with Image.open(img_path) as img:
+            if os.getenv("EINK_LOW_MEMORY") == "1" and img.format == "JPEG":
+                # Decode at a smaller JPEG scale before EXIF transpose allocates a copy.
+                size = (TARGET_WIDTH, TARGET_HEIGHT)
+                if img.getexif().get(274) in (5, 6, 7, 8):
+                    size = size[::-1]
+                img.draft("RGB", size)
             img = ImageOps.exif_transpose(img)
             img = img.convert("RGB")
-            img = img.resize((TARGET_WIDTH, TARGET_HEIGHT), Image.Resampling.LANCZOS)
+            img = ImageOps.fit(img, (TARGET_WIDTH, TARGET_HEIGHT), Image.Resampling.LANCZOS)
 
-            img = ImageEnhance.Brightness(img).enhance(BRIGHTNESS)
+            curve = [round(255 * (v / 255) ** (1 / GAMMA)) for v in range(256)]
+            img = img.point(curve * 3)
             img = ImageEnhance.Contrast(img).enhance(CONTRAST)
             img = ImageEnhance.Color(img).enhance(COLOR)
             img = img.filter(

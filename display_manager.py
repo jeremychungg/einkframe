@@ -3,7 +3,7 @@ import sys
 import time
 import random
 import importlib
-from PIL import Image
+from PIL import Image, ImageOps
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 LIB_PATH = os.path.join(SCRIPT_DIR, 'lib')
@@ -41,11 +41,12 @@ class DisplayManager:
         self.epd.init()
 
     def show_image(self, image):
-        image = image.rotate(self.rotation)
+        image = ImageOps.exif_transpose(image).rotate(self.rotation)
+        size = self.epd.resolution if self.is_inky else (self.epd.width, self.epd.height)
+        if image.size != size:
+            image = ImageOps.fit(image.convert("RGB"), size, Image.Resampling.LANCZOS)
         if self.is_inky:
             image = image.convert("RGB")
-            if image.size != self.epd.resolution:
-                image = image.resize(self.epd.resolution, Image.Resampling.LANCZOS)
             self.epd.set_image(image)
             self.epd.show()
         else:
